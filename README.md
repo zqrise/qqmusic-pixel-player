@@ -1,6 +1,6 @@
 # QQ 音乐像素播放器 · Windows 本地版
 
-本项目的创意由 [@jmg108430-lab](https://github.com/jmg108430-lab) 提供。
+本项目的创意和开发提示词均由 [@jmg108430-lab](https://github.com/jmg108430-lab) 提供。
 
 双击同目录的「启动播放器.cmd」。项目、程序依赖、播放器的账号配置和个人偏好均保存在 D:\Workspace\QQMusicPixel。
 
