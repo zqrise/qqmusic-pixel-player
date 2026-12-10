@@ -1,0 +1,21 @@
+{
+  "name": "qqmusic-pixel-player",
+  "productName": "QQ 音乐像素播放器",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "smoke": "electron . --smoke",
+    "uitest": "electron . --uitest",
+    "layoutdebug": "electron . --layoutdebug"
+  },
+  "dependencies": {
+    "qqmusic-api-enhanced": "1.0.11"
+  },
+  "devDependencies": {
+    "electron": "38.8.6"
+  }
+}

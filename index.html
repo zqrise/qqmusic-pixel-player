@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:*; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>QQ 音乐像素播放器</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="renderer.js"></script>
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><i aria-hidden="true"></i><span>QQ<span class="brand-dot">·</span>PLAYER</span></div>
+    <nav class="window-tools" aria-label="窗口工具">
+      <button id="searchOpen" class="ic ic-search" title="搜索（Ctrl+F）" aria-label="搜索"></button>
+      <button id="accountOpen" class="ic ic-account" title="账号" aria-label="账号"></button>
+      <button id="skinOpen" class="ic ic-skin" title="更换皮肤" aria-label="更换皮肤"></button>
+      <button id="pin" class="ic ic-pin" title="窗口置顶" aria-label="窗口置顶"></button>
+      <button id="expand" class="ic ic-expand" title="展开或收起" aria-label="展开或收起"></button>
+      <button id="minimize" class="ic ic-minimize" title="最小化" aria-label="最小化"></button>
+      <button id="close" class="ic ic-close" title="退出播放器" aria-label="退出播放器"></button>
+    </nav>
+  </header>
+  <main class="deck">
+    <section class="screen" aria-label="正在播放">
+      <div class="cover-frame">
+        <div class="record" aria-hidden="true"><i></i></div>
+        <img id="cover" alt="专辑封面" hidden>
+      </div>
+      <div class="screen-copy">
+        <div class="screen-label"><span class="signal" aria-hidden="true"></span><span id="screenState">待机</span> <span id="quality" class="quality"></span></div>
+        <h1 id="title">QQ 音乐</h1>
+        <p id="artist">登录后开始播放</p>
+        <p id="album"></p>
+      </div>
+      <canvas id="spectrum" width="128" height="24" aria-label="实时频谱"></canvas>
+    </section>
+    <section class="lyrics full-only" aria-label="歌词">
+      <p id="lyricPrev" class="near-line"></p>
+      <p id="lyricNow">♪ 让音乐开始</p>
+      <p id="lyricTrans"></p>
+      <p id="lyricNext" class="near-line"></p>
+    </section>
+    <section class="browser panel full-only" aria-label="曲库">
+      <header class="panel-bar">
+        <div class="tabs" role="group" aria-label="浏览分类">
+          <button id="tabSearch" data-tab="search" class="tab active">搜索</button>
+          <button id="tabLists" data-tab="lists" class="tab">歌单</button>
+          <button id="tabDiscover" data-tab="discover" class="tab">每日推荐</button>
+        </div>
+        <button id="toggleBrowse" class="ic ic-fold" aria-expanded="true" title="展开或收起曲库" aria-label="展开或收起曲库"></button>
+      </header>
+      <div id="browserContent">
+        <div id="searchPane" class="pane">
+          <form id="searchForm" role="search">
+            <i class="small-search ic-search" aria-hidden="true"></i>
+            <input id="query" type="search" maxlength="80" placeholder="搜索歌名或歌手" aria-label="搜索歌名或歌手" autocomplete="off" spellcheck="false">
+            <button id="searchBtn" type="submit">搜索</button>
+          </form>
+          <div id="searchResults" class="track-list" aria-label="搜索结果"></div>
+        </div>
+        <div id="listsPane" class="pane" hidden>
+          <div id="playlistList" class="track-list" aria-label="我的歌单"></div>
+          <div id="playlistDetail" class="pane" hidden>
+            <div class="playlist-heading">
+              <button id="playlistBack" class="ic ic-back" title="返回歌单" aria-label="返回歌单"></button>
+              <b id="playlistTitle"></b>
+              <button id="playlistPlay">播放全部</button>
+              <button id="playlistAdd">加入队列</button>
+            </div>
+            <div id="playlistTracks" class="track-list" aria-label="歌单歌曲"></div>
+          </div>
+        </div>
+        <div id="discoverPane" class="pane" hidden>
+          <div id="discoverTypes" class="regions" aria-label="推荐分类">
+            <button data-type="1" class="active">内地</button><button data-type="2">欧美</button><button data-type="3">日本</button><button data-type="4">韩国</button><button data-type="5">最新</button><button data-type="6">港台</button>
+          </div>
+          <div id="discoverResults" class="track-list" aria-label="推荐歌曲"></div>
+        </div>
+      </div>
+    </section>
+    <section class="queue panel full-only" aria-label="播放队列">
+      <header class="panel-bar">
+        <div class="panel-title"><i class="queue-mark" aria-hidden="true"></i>播放队列 <span id="queueCount">0</span></div>
+        <button id="toggleQueue" class="ic ic-fold" aria-expanded="true" title="展开或收起队列" aria-label="展开或收起队列"></button>
+      </header>
+      <div id="queueList" class="track-list" aria-label="队列曲目"></div>
+    </section>
+    <div class="transport">
+      <div class="timeline"><span id="elapsed">0:00</span><input id="seek" aria-label="播放进度" type="range" min="0" max="1000" value="0"><span id="total">0:00</span></div>
+      <div class="control-row">
+        <div class="skip-controls">
+          <button id="prev" class="ic ic-prev" title="上一首（P）" aria-label="上一首"></button>
+          <button id="play" class="ic ic-play" title="播放或暂停（空格）" aria-label="播放或暂停"></button>
+          <button id="next" class="ic ic-next" title="下一首（N）" aria-label="下一首"></button>
+        </div>
+        <button id="fav" class="ic ic-fav" title="收藏（F）" aria-label="收藏"></button>
+        <button id="mode" class="ic ic-mode" title="切换播放模式" aria-label="切换播放模式"></button>
+        <div class="volume-controls">
+          <button id="mute" class="ic ic-volume" title="静音（M）" aria-label="静音"></button>
+          <input id="volume" aria-label="音量" type="range" min="0" max="1" step=".1" value=".7">
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer><i class="status-led" aria-hidden="true"></i><div class="status-slot"><span id="status" role="status">就绪</span></div><button id="openQQMain" title="打开已安装的 QQ 音乐客户端">打开 QQ 音乐 <span aria-hidden="true">↗</span></button></footer>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="accountDialog">
+    <div class="dialog-bar"><h2>QQ 音乐账号</h2><button id="accountClose" class="ic ic-close" aria-label="关闭账号面板" title="关闭"></button></div>
+    <div class="account-content">
+      <img id="accountAvatar" alt="" hidden><h3 id="accountName"></h3>
+      <img id="qrImage" alt="用手机 QQ 扫描的登录二维码" hidden>
+      <p id="accountState" role="status">使用手机 QQ 扫码登录</p>
+      <div class="dialog-actions"><button id="qrRefresh">刷新二维码</button><button id="logout" hidden>退出登录</button><button id="openQQ">打开 QQ 音乐</button></div>
+    </div>
+  </dialog>
+  <dialog id="skinDialog">
+    <div class="dialog-bar"><h2>播放器皮肤</h2><button id="skinClose" class="ic ic-close" aria-label="关闭皮肤面板" title="关闭"></button></div>
+    <div class="skin-content">
+      <div id="skinGrid" aria-label="内置皮肤"></div>
+      <div class="diy-title"><h3>自定义配色</h3><button id="skinReset">恢复预设</button></div>
+      <div id="diyColors">
+        <label><input type="color" data-var="--bg" value="#15221f">背景</label><label><input type="color" data-var="--panel" value="#22332d">面板</label><label><input type="color" data-var="--border" value="#456052">边框</label><label><input type="color" data-var="--text" value="#e2eee2">文字</label><label><input type="color" data-var="--accent" value="#bbef92">强调</label><label><input type="color" data-var="--muted" value="#a4bba8">提示</label>
+      </div>
+    </div>
+  </dialog>
+  <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
+</body>
+</html>
