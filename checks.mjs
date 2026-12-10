@@ -5,6 +5,7 @@ import { nativeImage, safeStorage } from 'electron';
 import { withTranslations, lookupLine } from './player-utils.mjs';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const longLyric = '风从河的那边来，一路穿过灯火与安静的月台';
 
 function wave() {
   const rate = 16000, seconds = 30, size = rate * seconds * 2;
@@ -52,7 +53,7 @@ export async function fixture() {
       case 'search': case 'recommend': case 'tracks': return tracks;
       case 'playlists': return [{id:'12345',name:'测试歌单',count:3,cover:origin+'/cover'}];
       case 'stream': return {url:origin+'/music/'+arg.mid,quality:'wav',qualityLabel:'测试音频'};
-      case 'lyric': return {lrc:'[00:00.00]月光穿过车窗\n[00:05.00]风从河的那边来\n[00:18.00]再听一遍',trans:''};
+      case 'lyric': return {lrc:arg.mid === 'DEMO001' ? '' : `[00:00.00]月光穿过车窗\n[00:05.00]${longLyric}\n[00:18.00]再听一遍`,trans:''};
       case 'cover': return {cover:origin+'/cover'};
       default: throw new Error('unsupported fixture action');
     }
@@ -143,9 +144,44 @@ export async function run(mode, { win, music, errors, root }) {
     await click('#accountOpen'); await check('账号界面',()=>until("document.getElementById('accountDialog').open && document.getElementById('accountState').textContent.includes('已登录')"));
     await shot('account-fixture'); await click('#accountClose');
     await click('#expand'); await until("!document.body.classList.contains('expanded')");
-    await shot('mini-track');
+    if (found) {
+      const visibleText = (id, words) => until(`document.getElementById(${JSON.stringify(id)}).getClientRects().length > 0 && document.getElementById(${JSON.stringify(id)}).textContent === ${JSON.stringify(words)}`);
+      const lineX = () => js("new DOMMatrixReadOnly(getComputedStyle(document.getElementById('miniLyric')).transform).m41");
+      await check('迷你窗口随进度显示当前歌词', () => visibleText('miniLyric', longLyric));
+      if (!await js("matchMedia('(prefers-reduced-motion: reduce)').matches")) {
+        await until("innerWidth===320 && innerHeight===176");
+        await js("document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))");
+        await js("const bar=document.getElementById('seek');bar.value=250;bar.dispatchEvent(new Event('change'))");
+        await until("!document.getElementById('audio').seeking && Math.abs(document.getElementById('audio').currentTime-7.5)<.1");
+        const beforePlay = await lineX();
+        await click('#play');
+        await check('播放中长句向左滚动', async () => {
+          await delay(700);
+          return await lineX() < beforePlay - 1;
+        });
+        await click('#play');
+        await until("document.getElementById('audio').paused");
+        const pausedX = await lineX();
+        await delay(350);
+        await check('暂停时歌词停在原处', async () => Math.abs(await lineX() - pausedX) < 1);
+      }
+      await shot('mini-track');
+      await js("document.getElementById('seek').value=700;document.getElementById('seek').dispatchEvent(new Event('change'))");
+      await check('拖动进度后切换为短句', () => visibleText('miniLyric', '再听一遍'));
+      await click('#expand');
+      await check('展开后标题恢复为歌名', () => visibleText('songTitle', '月台来信'));
+      await click('#expand');
+      await until("!document.body.classList.contains('expanded')");
+    }
     await win.webContents.reload();
     await check('重开后恢复队列与收藏',()=>until("document.querySelectorAll('#queueList .row').length===3 && document.querySelector('#fav').getAttribute('aria-pressed')==='true'"));
+    if (found) {
+      await click('#next');
+      await check('无歌词时迷你窗口显示歌名', async () => {
+        if (!await until("document.getElementById('audio').currentTime > .12 && !document.getElementById('audio').paused")) return false;
+        return until("document.getElementById('songTitle').getClientRects().length > 0 && document.getElementById('songTitle').textContent === '沿河散步' && document.getElementById('miniLyric').getClientRects().length === 0");
+      });
+    }
   }
   await check('界面运行无控制台错误',()=>errors.length===0);
   return {ok:checks.every(x=>x.ok), type:'isolated-fixture', measurements, checks};

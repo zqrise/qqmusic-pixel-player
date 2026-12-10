@@ -91,6 +91,8 @@ button, input, .track-list { -webkit-app-region: no-drag; }
 .quality:empty { display: none; }
 #title, #artist, #album { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #title { font-size: 19px; font-weight: 800; line-height: 1.25; letter-spacing: -.5px; }
+#miniLyric { display: block; width: max-content; }
+#title:has(#miniLyric:not([hidden])) { text-overflow: clip; }
 #artist { font-size: 11px; line-height: 16px; }
 #album { font-size: 9px; opacity: .8; padding-right: 65px; line-height: 12px; }
 #spectrum { position: absolute; right: 8px; bottom: 4px; height: 10px; width: 56px; opacity: .75; image-rendering: pixelated; pointer-events: none; }

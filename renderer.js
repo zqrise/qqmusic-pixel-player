@@ -14,6 +14,9 @@ const browser = {tab:'search', results:[], lists:[], list:null, tracks:[], type:
 let account = {loggedIn:false}, expanded=false, pinned=false, qrRequest=0, listRequest=0, searchRequest=0, recommendRequest=0;
 let marquee, observedCover='';
 let lastLyrics=null;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let miniLyricOverflow = 0;
+let miniLyricFrame = 0;
 let accountRequest=0, playlistsRequest=0, qrTimer, statusTimer, statusMessage='', dragging=false, lastLine=-2;
 let analyser, context, frame=0, lastSpectrum=0, bins;
 const player = new Playback(audio,api,{
@@ -41,7 +44,7 @@ function notice(message) {
 }
 function renderStatus() {
   const song=player.current;
-  text('status',statusMessage || player.lines[lookupLine(player.lines,player.position)]?.words ||
+  text('status',statusMessage || (expanded && player.lines[lookupLine(player.lines,player.position)]?.words) ||
     (song ? [song.title,song.artist].filter(Boolean).join(' · ') : account.loggedIn ? '已登录 · 搜索歌曲开始播放' : '登录后开始播放'));
 }
 function message(error,fallback) {
@@ -79,7 +82,7 @@ function showArt() {
 }
 function renderTrack() {
   const song=player.current;
-  text('title',song?.title || 'QQ 音乐'); text('artist',song?.artist || (account.loggedIn ? '点右上角放大镜搜索歌曲' : '登录后开始播放'));
+  text('songTitle',song?.title || 'QQ 音乐'); text('artist',song?.artist || (account.loggedIn ? '点右上角放大镜搜索歌曲' : '登录后开始播放'));
   $('title').title=song?.title || ''; $('artist').title=song?.artist || ''; text('album',song?.album);
   showArt(); lastLine=-2; renderTransport(); renderProgress(); drawQueue(); markRows();
 }
@@ -96,7 +99,44 @@ function renderTransport() {
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState=player.current ? (active?'playing':'paused') : 'none';
   if (active && !audio.paused && analyser && !frame) frame=requestAnimationFrame(drawSpectrum);
   if (!active && frame) {cancelAnimationFrame(frame);frame=0;}
+  positionMiniLyric();
   renderStatus();
+}
+function positionMiniLyric() {
+  cancelAnimationFrame(miniLyricFrame);
+  miniLyricFrame = 0;
+  const el = $('miniLyric');
+  const line = player.lines[lastLine];
+  if (!line || !miniLyricOverflow) {
+    el.style.removeProperty('transform');
+    return;
+  }
+
+  // Keep the first and last words briefly in view, fitting the pan between lyric cues.
+  const naturalDuration = 1 + miniLyricOverflow / 45;
+  const end = player.lines[lastLine + 1]?.at ?? player.duration;
+  const duration = end > line.at ? Math.min(end - line.at, naturalDuration) : naturalDuration;
+  const hold = Math.min(0.5, duration * 0.15);
+  const fraction = (player.position - line.at - hold) / (duration - 2 * hold);
+  const progress = Math.max(0, Math.min(1, fraction));
+  el.style.transform = 'translateX(' + (-miniLyricOverflow * progress) + 'px)';
+  if (!audio.paused && !audio.ended && progress < 1) {
+    miniLyricFrame = requestAnimationFrame(positionMiniLyric);
+  }
+}
+function measureMiniLyric() {
+  const el = $('miniLyric');
+  miniLyricOverflow = el.hidden || reducedMotion.matches ? 0 : Math.max(0, el.offsetWidth - $('title').clientWidth);
+  positionMiniLyric();
+}
+function showMiniLyric() {
+  const words = expanded ? '' : player.lines[lastLine]?.words || '';
+  const el = $('miniLyric');
+  el.hidden = !words;
+  $('songTitle').hidden = Boolean(words);
+  text('miniLyric', words);
+  el.title = words;
+  measureMiniLyric();
 }
 function renderProgress() {
   if (!dragging) {
@@ -111,6 +151,9 @@ function renderProgress() {
     text('lyricNow',player.lines[index]?.words || (player.lines.length?'♪':'♪ 让音乐开始'));
     text('lyricNext',player.lines[index+1]?.words);
     text('lyricTrans',player.lines[index]?.translation); $('lyricTrans').hidden=!player.lines[index]?.translation;
+    showMiniLyric();
+  } else {
+    positionMiniLyric();
   }
   renderStatus();
 }
@@ -259,8 +302,17 @@ async function search(e) {
   finally {if(seq===searchRequest) $('searchBtn').disabled=false;}
 }
 
+function displayExpanded(value) {
+  expanded = value;
+  document.body.classList.toggle('expanded', value);
+  buttonState('expand', value);
+  hint('expand', value ? '收起' : '展开');
+  showMiniLyric();
+  renderStatus();
+}
 async function setExpanded(value) {
-  await win('expand',value); expanded=value; document.body.classList.toggle('expanded',value); buttonState('expand',value); hint('expand',value?'收起':'展开');
+  await win('expand', value);
+  displayExpanded(value);
 }
 async function searchOpen() {
   await setExpanded(true); applyFold('toggleBrowse','browserContent',true); prefs.browseOpen=true; savePrefs();
@@ -408,13 +460,17 @@ function initiate() {
   $('seek').onpointercancel=()=>{dragging=false;renderProgress();};
   document.addEventListener('keydown',keyboard); window.addEventListener('beforeunload',()=>player.save());
   new ResizeObserver(refreshMarquee).observe($('status').parentElement);
+  const lyricSize = new ResizeObserver(measureMiniLyric);
+  lyricSize.observe($('title'));
+  lyricSize.observe($('miniLyric'));
+  reducedMotion.addEventListener('change', measureMiniLyric);
   window.player.onCommand(command);
   if('mediaSession' in navigator) for(const [name,handler] of Object.entries({
     play:()=>{if(audio.paused && !player.loading) command('toggle');},pause:()=>{if(!audio.paused || player.loading) command('toggle');},
     nexttrack:()=>command('next'),previoustrack:()=>command('prev'),seekto:d=>player.seek(d.seekTime)
   })) {try {navigator.mediaSession.setActionHandler(name,handler);} catch {}}
   showListDetail(false); placeholder($('searchResults'),'输入歌名或歌手，回车搜索');setTab('search');renderTrack();
-  api('settings').then(s=>{expanded=!!s.expanded;pinned=!!s.pinned;document.body.classList.toggle('expanded',expanded);buttonState('expand',expanded);buttonState('pin',pinned);}).catch(()=>{});
+  api('settings').then(s=>{displayExpanded(!!s.expanded);pinned=!!s.pinned;buttonState('pin',pinned);}).catch(()=>{});
   void statusCheck();
 }
 initiate();
