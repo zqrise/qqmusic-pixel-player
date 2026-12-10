@@ -6,7 +6,7 @@ set "TEMP=%~dp0.cache\temp"
 set "TMP=%TEMP%"
 if not exist "%TEMP%\" mkdir "%TEMP%"
 if not exist "node_modules\electron\dist\electron.exe" (
-  echo Electron is missing. See README.txt.
+  echo Electron is missing. See README.md.
   pause
   exit /b 1
 )
